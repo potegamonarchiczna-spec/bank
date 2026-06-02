@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bank FIX</title>
+
+<style>
+body{font-family:Arial;background:#f2f5f7;padding:20px}
+.panel{background:white;padding:15px;margin:10px 0;border-radius:10px}
+input,button{padding:8px;margin:5px}
+</style>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+</head>
+
+<body>
+
+<div id="app"></div>
+
+<script>
+/* ================= 🔥 FIREBASE (FIX) ================= */
+/*
+  🔴 TU MUSISZ WKLEIĆ 1:1 Z FIREBASE CONSOLE
+*/
+
+const firebaseConfig = {
+  apiKey: "WKLEJ_TU_PELNY_API_KEY_Z_CONSOLE",
+  authDomain: "zoladz-bank.firebaseapp.com",
+  projectId: "zoladz-bank",
+  storageBucket: "zoladz-bank.firebasestorage.app",
+  messagingSenderId: "675641625035",
+  appId: "1:675641625035:web:0c05c82f0d56639a36ce4e"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+/* ================= SAFE CHECK ================= */
+firebase.auth().onAuthStateChanged(user => {
+  render(user);
+});
+
+/* ================= LOGIN ================= */
+async function login(){
+  try {
+    await auth.signInWithEmailAndPassword(
+      document.getElementById("user").value,
+      document.getElementById("pass").value
+    );
+  } catch(e){
+    alert("LOGIN ERROR: " + e.message);
+  }
+}
+
+/* ================= REGISTER ================= */
+async function register(){
+  try {
+    const res = await auth.createUserWithEmailAndPassword(
+      document.getElementById("ruser").value,
+      document.getElementById("rpass").value
+    );
+
+    await db.collection("accounts").doc(res.user.uid).set({
+      balance: 0,
+      email: res.user.email
+    });
+
+  } catch(e){
+    alert("REGISTER ERROR: " + e.message);
+  }
+}
+
+/* ================= LOAD USER ================= */
+async function getUser(uid){
+  const doc = await db.collection("accounts").doc(uid).get();
+  return doc.data();
+}
+
+/* ================= TRANSFER (WORKING SAFE) ================= */
+async function transfer(){
+  const u = auth.currentUser;
+  if(!u) return alert("NO USER");
+
+  const res = await fetch("https://lucky-field-03ed.potegamonarchiczna.workers.dev/transfer", {
+    method:"POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({
+      fromUid: u.uid,
+      toUid: to.value,
+      amount: amount.value
+    })
+  });
+
+  const data = await res.json();
+  alert(data.message || data.error);
+}
+
+/* ================= UI ================= */
+async function render(user){
+
+  const app = document.getElementById("app");
+
+  if(!user){
+    app.innerHTML = `
+      <div class="panel">
+        <input id="user" placeholder="email">
+        <input id="pass" type="password" placeholder="hasło">
+        <button onclick="login()">Login</button>
+      </div>
+
+      <div class="panel">
+        <input id="ruser" placeholder="email">
+        <input id="rpass" type="password" placeholder="hasło">
+        <button onclick="register()">Register</button>
+      </div>
+    `;
+    return;
+  }
+
+  const data = await getUser(user.uid);
+
+  app.innerHTML = `
+    <div class="panel">
+      <h3>${user.email}</h3>
+      <p>Saldo: ${data?.balance ?? 0}</p>
+    </div>
+
+    <div class="panel">
+      <input id="to" placeholder="UID">
+      <input id="amount" type="number">
+      <button onclick="transfer()">Przelew</button>
+    </div>
+  `;
+}
+
+</script>
+
+</body>
+</html>
